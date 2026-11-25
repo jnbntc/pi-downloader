@@ -1,6 +1,17 @@
 # Validación
 
-Validación actualizada el 6 de octubre de 2026, en un entorno Docker con Python 3.11, Telegram Bot API local, qBittorrent y FFmpeg.
+## Actualización de TikTok: 25 de noviembre de 2026
+
+- Imagen reconstruida para ARM64 con Python 3.11, `yt-dlp==2026.11.23` y `curl-cffi==0.17.0`. El servicio quedó saludable después de la instalación.
+- 30 pruebas aprobadas, sin omisiones, en un contenedor aislado sin salida a Internet. La nueva prueba descarga una muestra desde un servidor HTTP local mediante el transporte de navegador de yt-dlp.
+- La prueba nueva falló con la imagen anterior porque el perfil de navegador no estaba disponible y pasó con la imagen actualizada.
+- Un enlace público de TikTok, que fallaba con la imagen anterior, reconocido sin las advertencias de versión antigua o falta de impersonación. Su video de aproximadamente 83 segundos se descargó, convirtió y envió realmente a Telegram: 6.841.769 bytes en el MP4 resultante.
+- Formato compatible con WhatsApp y duración completa verificados. También se comprobaron nuevamente adjuntos con texto, archivo sin nombre y extracción ZIP.
+- La comprobación funcional usó una entrada con vista previa simulada en el dispatcher; la descarga desde TikTok, las transferencias a Telegram y las operaciones sobre archivos fueron reales. No equivale a una confirmación de reproducción desde el cliente del usuario.
+
+## Validaciones anteriores
+
+Validación realizada el 6 de octubre de 2026, en un entorno Docker con Python 3.11, Telegram Bot API local, qBittorrent y FFmpeg.
 
 - 29 pruebas de regresión aprobadas en la imagen reconstruida, sin pruebas omitidas.
 - Reproducido y corregido el fallo que dejaba los enlaces con vista previa en «Preparando descarga»: el mensaje completo contenía valores internos del SDK que no se podían guardar en JSON.

@@ -1,5 +1,10 @@
 # Cambios
 
+## Compatibilidad con TikTok
+
+- Actualización de yt-dlp a `2026.11.23` e instalación de `curl-cffi==0.17.0` para las solicitudes con identidad de navegador que requieren algunos extractores, incluido TikTok.
+- Prueba del transporte de navegador mediante una descarga HTTP local, sin credenciales ni acceso a redes sociales. Detecta una imagen que no tenga instalado el soporte de impersonación.
+
 ## Corrección de enlaces con vista previa
 
 - Los enlaces recibidos con vista previa de Telegram ingresan correctamente a la cola. Se guarda solo la información necesaria para responder y recuperar el trabajo, evitando los valores internos del SDK que impedían serializar el mensaje.

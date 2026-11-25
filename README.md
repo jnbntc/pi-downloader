@@ -87,6 +87,14 @@ python -m unittest discover -s tests -v
 
 Las pruebas de extracción requieren `7zz` o `7z`, y las de video requieren `ffmpeg` y `ffprobe`. GitHub Actions instala 7zip y FFmpeg y ejecuta la suite y la validación de Compose. Las dependencias directas y las imágenes de Telegram/qBittorrent están fijadas a las versiones del entorno validado; el tag base de Python y las dependencias transitivas todavía pueden cambiar. Revisá las actualizaciones con las pruebas antes de desplegar.
 
+El soporte de solicitudes con identidad de navegador usa `curl-cffi`, instalado junto a yt-dlp según su [documentación de impersonación](https://github.com/yt-dlp/yt-dlp#impersonation). Una prueba descarga un archivo desde un servidor HTTP local usando ese transporte; no consulta TikTok ni otras redes sociales. Para comprobar qué perfiles ofrece una imagen instalada:
+
+```sh
+docker compose exec -T orchestrator yt-dlp --list-impersonate-targets
+```
+
+Si una red social deja de funcionar, revisá las versiones de yt-dlp y curl-cffi en `orchestrator/requirements.txt`, ejecutá las pruebas y reconstruí el orquestador con `docker compose up -d --build orchestrator`. Reiniciar el contenedor sin reconstruirlo no actualiza esas dependencias. No se instalan actualizaciones durante la ejecución del bot.
+
 Las comprobaciones funcionales siguientes son optativas y tienen efectos reales. La primera envía archivos pequeños y el contenido indicado al chat autorizado; simula la entrada de mensajes, pero usa la API real para transferencias, `getFile`, copias y respuestas:
 
 ```sh
