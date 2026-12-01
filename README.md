@@ -1,11 +1,11 @@
 # pi-downloader
 
-Bot de Telegram para guardar archivos en un NAS, descargar multimedia de redes sociales, agregar torrents a qBittorrent y extraer archivos comprimidos. Incluye un servidor local de Telegram Bot API y funciona con Docker Compose.
+Un bot de Telegram para descargar y guardar archivos en un NAS. Le mandás un enlace o un archivo al chat y el bot se encarga de la descarga, el torrent o la extracción. Corre con Docker Compose e incluye Telegram Bot API local y qBittorrent.
 
 ## Funciones
 
 - Documentos, videos y audios de Telegram, también cuando tienen un texto adjunto.
-- Enlaces de YouTube, Instagram, X/Twitter, TikTok, Reddit y Facebook, sujetos al soporte de yt-dlp y a los permisos de cada publicación.
+- Descargas de YouTube, Instagram, X/Twitter, TikTok, Reddit y Facebook mediante yt-dlp.
 - Publicaciones con varios videos; cada trabajo conserva sus propios archivos.
 - Videos completos convertidos a MP4 H.264/AAC para compartir por WhatsApp.
 - Magnets, URLs `.torrent` y documentos `.torrent`.
@@ -14,15 +14,15 @@ Bot de Telegram para guardar archivos en un NAS, descargar multimedia de redes s
 - `/unzip /ruta/al/archivo` y `/extract /ruta/al/archivo`: rutas dentro de media o torrents.
 - Cola persistente para multimedia y extracción, con recuperación después de un reinicio.
 
-No descarga URLs arbitrarias de archivos ni procesa fotos o notas de voz. No garantiza acceso a publicaciones privadas o que requieren iniciar sesión. No se incluyen cookies de redes sociales.
+El acceso a cada red social depende de yt-dlp y de los permisos de la publicación. No incluye cookies para contenido que requiera iniciar sesión. Tampoco procesa fotos, notas de voz ni enlaces de descarga directa a archivos arbitrarios.
 
 ## Videos para WhatsApp
 
-Cada video descargado de una red social se convierte a MP4 con H.264 Baseline, píxeles YUV 4:2:0 y audio AAC estéreo cuando el original tiene sonido. Se conserva su duración completa, sin dividirlo ni recortarlo. Se ajustan las dimensiones dentro de 1280 × 720, conservando la orientación y la proporción de imagen, a 30 fotogramas por segundo. La cabecera MP4 se coloca al inicio para reproducción progresiva.
+Los videos de redes sociales se convierten a MP4 con H.264 Baseline, YUV 4:2:0 y audio AAC estéreo cuando hay sonido. Se conserva la duración completa, sin dividirlos ni recortarlos. La salida es de hasta 1280 × 720 a 30 fps, mantiene la orientación y la proporción de imagen, y permite empezar la reproducción antes de descargar todo el archivo.
 
-El original queda en `rrss/<id-de-trabajo>/originals/`; el MP4 convertido se guarda junto a ese directorio y es el archivo que el bot envía por Telegram. No se modifica la recepción de videos adjuntos: la conversión corresponde a descargas de redes sociales. Los metadatos descriptivos del original no se copian al MP4.
+El original queda en `rrss/<id-de-trabajo>/originals/`. El MP4 convertido se guarda al lado y es el que recibís por Telegram, sin los metadatos descriptivos del original. Los videos que mandás como adjuntos se guardan tal como llegan.
 
-Este modo prioriza conservar cada video completo. No impone un límite de tamaño de WhatsApp ni prepara clips para estados; la aplicación puede exigir compresión adicional o envío como documento para archivos grandes. La conversión tiene un timeout configurable de 3600 segundos (`VIDEO_TIMEOUT`) y verifica el formato, la duración y el límite de envío de Telegram antes de publicar el resultado. Se requiere espacio para el original y su copia convertida.
+Si el archivo resulta demasiado grande para WhatsApp, puede hacer falta comprimirlo o enviarlo como documento. La conversión comprueba el formato, la duración y el límite de envío de Telegram. Tiene un tiempo máximo de una hora por defecto (`VIDEO_TIMEOUT`) y necesita espacio para el original y la copia convertida.
 
 ## Configuración inicial
 
@@ -53,7 +53,7 @@ docker compose up -d --build orchestrator
 docker compose ps
 ```
 
-No uses `docker compose config` sin `--quiet` al compartir resultados: su salida puede incluir credenciales resueltas.
+Mantené `.env` fuera de Git. `docker compose config` sin `--quiet` muestra las credenciales resueltas; evitá compartir esa salida.
 
 ## Directorios
 
@@ -70,53 +70,59 @@ El bot publica copias completas con nombres únicos. Los archivos multimedia se 
 
 ## Límites y recuperación
 
-Los valores de ejemplo permiten dos operaciones de disco/workers concurrentes, 50 trabajos en cola, hasta 10 archivos por publicación y 8.000.000.000 bytes por adjunto recibido y 2.000.000.000 bytes por archivo enviado a Telegram. Los límites de recepción y envío son independientes. La extracción permite hasta 10.000 archivos y 10.000.000.000 bytes declarados, con otra verificación al terminar. Cada subproceso tiene un timeout; estos controles no reemplazan cuotas o un aislamiento de sistema de archivos para archivos hostiles.
+Con los valores de `.env.example`, el bot procesa dos trabajos a la vez y admite 50 en espera. Cada publicación puede tener hasta 10 archivos. El límite por adjunto recibido es de 8 GB y el de envío a Telegram, de 2 GB. Las extracciones admiten hasta 10.000 archivos y 10 GB, con una comprobación de tamaño antes y después de extraer. Los tamaños están expresados en GB decimales.
 
-La base SQLite de trabajos pendientes y el marcador de salud están bajo `workspace/.pi-downloader`, con permisos privados. Incluyen datos de mensajes necesarios para recuperar tareas; no deben publicarse. Los trabajos de multimedia y extracción sobreviven a reinicios. Una interrupción después del envío pero antes de confirmar el trabajo puede producir un envío repetido al recuperarse. Las copias de adjuntos en curso no se reanudan automáticamente.
+La cola se guarda en `workspace/.pi-downloader`. Ese directorio contiene datos de los mensajes y debe quedar fuera del repositorio. Las descargas de multimedia y las extracciones pendientes se recuperan al reiniciar; las copias de adjuntos en curso no se reanudan. Si el bot se detiene justo después de enviar un archivo, puede repetir el envío al recuperar el trabajo.
 
-El chequeo de salud exige un marcador reciente y el número esperado de workers. Un contenedor `unhealthy` requiere investigar; Docker Compose no lo reinicia automáticamente solo por ese estado. Los workers se supervisan y las fallas de notificaciones no los terminan.
+El chequeo de salud comprueba que los workers estén activos y que el bot siga actualizando su marcador. Si el contenedor aparece como `unhealthy`, revisá los registros: Compose no lo reinicia automáticamente por ese estado.
 
 ## Pruebas
 
-Pruebas de regresión sin conexión a Telegram:
+Para correr las pruebas locales necesitás Python 3.11, `7zz` o `7z`, FFmpeg y `ffprobe`:
 
 ```sh
 python -m pip install -r orchestrator/requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas de extracción requieren `7zz` o `7z`, y las de video requieren `ffmpeg` y `ffprobe`. GitHub Actions instala 7zip y FFmpeg y ejecuta la suite y la validación de Compose. Las dependencias directas y las imágenes de Telegram/qBittorrent están fijadas a las versiones del entorno validado; el tag base de Python y las dependencias transitivas todavía pueden cambiar. Revisá las actualizaciones con las pruebas antes de desplegar.
+Estas pruebas no se conectan a Telegram ni a redes sociales. Una levanta un servidor HTTP local para comprobar el transporte de navegador de `curl-cffi`. GitHub Actions las ejecuta y valida Compose.
 
-El soporte de solicitudes con identidad de navegador usa `curl-cffi`, instalado junto a yt-dlp según su [documentación de impersonación](https://github.com/yt-dlp/yt-dlp#impersonation). Una prueba descarga un archivo desde un servidor HTTP local usando ese transporte; no consulta TikTok ni otras redes sociales. Para comprobar qué perfiles ofrece una imagen instalada:
-
-```sh
-docker compose exec -T orchestrator yt-dlp --list-impersonate-targets
-```
-
-Si una red social deja de funcionar, revisá las versiones de yt-dlp y curl-cffi en `orchestrator/requirements.txt`, ejecutá las pruebas y reconstruí el orquestador con `docker compose up -d --build orchestrator`. Reiniciar el contenedor sin reconstruirlo no actualiza esas dependencias. No se instalan actualizaciones durante la ejecución del bot.
-
-Las comprobaciones funcionales siguientes son optativas y tienen efectos reales. La primera envía archivos pequeños y el contenido indicado al chat autorizado; simula la entrada de mensajes, pero usa la API real para transferencias, `getFile`, copias y respuestas:
+Para probar la instalación en funcionamiento, este script envía archivos pequeños y descarga el contenido indicado en `URL_DE_PRUEBA`. Ajustá `--expected-videos` a la cantidad de videos que esperás recibir:
 
 ```sh
-docker compose exec -T orchestrator python - --chat-id TU_ID --media-url URL_DE_PRUEBA --expected-videos 2 < scripts/functional_check.py
+docker compose exec -T orchestrator python - --chat-id TU_ID --media-url URL_DE_PRUEBA --expected-videos 1 < scripts/functional_check.py
 ```
 
-La siguiente agrega un torrent privado de 64 KiB, lo descarga desde un servidor HTTP temporal dentro de Docker, verifica sus bytes, comprueba la entrada de un magnet y elimina únicamente ese torrent de prueba:
+El otro script descarga un torrent de prueba de 64 KiB desde un servidor HTTP temporal dentro de Docker, comprueba sus bytes y elimina ese torrent. No usa peers públicos ni trackers externos:
 
 ```sh
 docker compose exec -T orchestrator python - < scripts/torrent_check.py
 ```
 
-Para comprobar además los handlers del bot, agregá `--chat-id TU_ID`. Esa opción envía un `.torrent` pequeño al chat y simula su recepción con texto adjunto y la de un magnet, usando transferencias y llamadas de qBittorrent reales:
+Agregá `--chat-id TU_ID` para probar también la recepción de un `.torrent` con texto adjunto y de un magnet:
 
 ```sh
 docker compose exec -T orchestrator python - --chat-id TU_ID < scripts/torrent_check.py
 ```
 
-No comprueba peers públicos ni trackers externos. También es necesario enviar `/status` y un archivo desde un cliente Telegram real para validar la recepción externa mediante polling. Los resultados del entorno revisado se documentan en [VALIDATION.md](VALIDATION.md).
+Los scripts simulan la entrada de mensajes, pero las transferencias, las respuestas del bot y las operaciones sobre archivos son reales. Para comprobar la recepción desde Telegram, mandá también `/status` y un archivo desde tu cliente. Las pruebas realizadas en el NAS están anotadas en [VALIDATION.md](VALIDATION.md).
 
-## Credenciales y publicación
+## Mantenimiento
 
-`.env`, datos, bases de estado, sesiones, cookies, registros y respaldos se excluyen de Git. Nunca agregues credenciales al repositorio ni a sus issues. Los respaldos del entorno y los informes con datos del operador deben mantenerse por separado.
+Si una red social deja de descargar, revisá las versiones de yt-dlp y curl-cffi en `orchestrator/requirements.txt`. El soporte de solicitudes de navegador está explicado en la [documentación de yt-dlp](https://github.com/yt-dlp/yt-dlp#impersonation). Podés ver los perfiles disponibles en tu instalación con:
 
-El proyecto aún no incluye una licencia de redistribución elegida por su autor.
+```sh
+docker compose exec -T orchestrator yt-dlp --list-impersonate-targets
+```
+
+Después de actualizar las dependencias y correr las pruebas, reconstruí el contenedor. Un reinicio por sí solo sigue usando las versiones anteriores:
+
+```sh
+docker compose up -d --build orchestrator
+```
+
+Para seguir los registros del bot:
+
+```sh
+docker compose logs -f orchestrator
+```
